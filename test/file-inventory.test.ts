@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DeviceStore } from "../src/device-store.js";
+import { createControllerDependencies } from "../src/dependencies.js";
 
 test("stores the latest file inventory as a separate snapshot", () => {
-  const store = new DeviceStore(":memory:");
-  const device = store.receiveTelemetry("device-1", {
+  const dependencies = createControllerDependencies({ databasePath: ":memory:" });
+  const device = dependencies.deviceService.receiveTelemetry("device-1", {
     deviceName: "Pixel",
     manufacturer: "Google",
     model: "Pixel 8",
@@ -16,9 +16,9 @@ test("stores the latest file inventory as a separate snapshot", () => {
     isCharging: true,
     capturedAt: "2026-09-27T12:00:00.000Z",
   });
-  const action = store.createAction(device.id, "collectFileInventory", "controller");
+  const action = dependencies.actionService.createAction(device.id, "collectFileInventory", "controller");
   assert.ok(action);
-  store.completeAction(action.id, true, "File inventory collected", undefined, {
+  dependencies.actionService.completeAction(action.id, true, "File inventory collected", undefined, {
     capturedAt: "2026-09-27T12:01:00.000Z",
     sources: [{ sourceId: "media-images", label: "Images", kind: "media", authorization: "available", itemCount: 1 }],
     files: [{
@@ -35,14 +35,14 @@ test("stores the latest file inventory as a separate snapshot", () => {
     }],
   });
 
-  const snapshot = store.getFileInventorySnapshot(device.id);
+  const snapshot = dependencies.inventoryRepository.getFileInventorySnapshot(device.id);
   assert.equal(snapshot?.files[0]?.fileId, "opaque-file-id");
   assert.equal(snapshot?.files[0]?.sizeBytes, 2048);
-  assert.equal(store.getActionHistory(device.id)[0]?.type, "collectFileInventory");
-  const removal = store.createAction(device.id, "removeFile", "controller", {
+  assert.equal(dependencies.actionService.getActionHistory(device.id)[0]?.type, "collectFileInventory");
+  const removal = dependencies.actionService.createAction(device.id, "removeFile", "controller", {
     fileId: "opaque-file-id",
     expectedRevision: "opaque-revision",
   });
   assert.deepEqual(removal?.payload, { fileId: "opaque-file-id", expectedRevision: "opaque-revision" });
-  store.close();
+  dependencies.close();
 });

@@ -1,5 +1,5 @@
 import type { FastifyReply } from "fastify";
-import type { DeviceStore } from "./device-store.js";
+import type { PairingService } from "../application/pairing-service.js";
 
 export function readBearerToken(authorization: string | undefined): string | undefined {
   const match = authorization?.match(/^Bearer ([A-Za-z0-9._~+\/-]+=*)$/);
@@ -9,10 +9,10 @@ export function readBearerToken(authorization: string | undefined): string | und
 export function authenticateDeviceRequest(
   authorization: string | undefined,
   deviceId: string,
-  store: DeviceStore,
+  pairingService: PairingService,
 ): boolean {
   const token = readBearerToken(authorization);
-  return token ? store.authenticateDevice(deviceId, token) : false;
+  return token ? pairingService.authenticateDevice(deviceId, token) : false;
 }
 
 export function unauthorized(reply: FastifyReply) {

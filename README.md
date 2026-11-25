@@ -61,6 +61,6 @@ O controlador utiliza **TypeScript, Node.js, Fastify e SQLite**, com HTML render
 
 O painel e os endpoints de gerenciamento permitem operar o controlador sem login. O servidor aceita conexões da rede e deve ser usado em ambiente confiável. Uma instalação acessível pela Internet exige proteção de acesso e HTTPS. O APK de teste permite HTTP.
 
-- [Arquitetura](docs/architecture.md)
+- [Arquitetura e guia de leitura dos fluxos](docs/architecture.md)
 - [Casos de uso](docs/use-cases.md)
 - [Agente Android](https://github.com/gabrieltiso-inatel/tcc-android-device-health-agent)

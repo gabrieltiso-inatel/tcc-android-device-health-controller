@@ -1,35 +1,3 @@
-export type ActionType = "collectTelemetry" | "collectStorageSummary" | "collectAppInventory" | "collectFileInventory" | "removeApplication" | "removeFile";
-export type ActionOrigin = "controller" | "device";
-export type ActionStatus = "pending" | "delivered" | "awaiting_approval" | "completed" | "cancelled" | "failed" | "expired";
-export type ActionResultStatus = "awaiting_approval" | "completed" | "cancelled" | "failed";
-
-export type ApplicationTarget = {
-  applicationId: string;
-  expectedVersionCode?: number;
-};
-
-export type FileTarget = {
-  fileId: string;
-  expectedRevision?: string;
-};
-
-export type ActionPayload = ApplicationTarget | FileTarget;
-
-export type Telemetry = {
-  deviceName: string;
-  manufacturer: string;
-  model: string;
-  androidVersion: string;
-  apiLevel: number;
-  agentVersion: string;
-  capabilities: ActionType[];
-  batteryPercentage: number;
-  isCharging: boolean;
-  capturedAt: string;
-};
-
-export type Device = Telemetry & { id: string; lastSeenAt: string };
-
 export type StorageSummary = {
   totalBytes: number;
   usedBytes: number;
@@ -117,31 +85,3 @@ export function isValidAppInventory(inventory: AppInventory): boolean {
   return new Set(applicationIds).size === applicationIds.length &&
     inventory.apps.every((app) => typeof app.canRemove === "boolean" && Number.isSafeInteger(app.versionCode) && app.versionCode >= 0);
 }
-
-export type ActionResult = StorageSummary | AppInventory | FileInventory;
-
-export type Action = {
-  id: string;
-  deviceId: string;
-  type: ActionType;
-  payload?: ActionPayload;
-  origin: ActionOrigin;
-  status: ActionStatus;
-  requestedAt: string;
-  attemptCount: number;
-  deliveredAt?: string;
-  completedAt?: string;
-  resultCode?: string;
-  resultMessage?: string;
-  result?: ActionResult;
-};
-
-export type PairingCode = {
-  code: string;
-  expiresAt: string;
-};
-
-export type DeviceCredential = {
-  deviceId: string;
-  token: string;
-};

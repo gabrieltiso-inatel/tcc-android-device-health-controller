@@ -1,7 +1,18 @@
 export const telemetrySchema = {
   type: "object",
   additionalProperties: false,
-  required: ["deviceName", "manufacturer", "model", "androidVersion", "apiLevel", "agentVersion", "capabilities", "batteryPercentage", "isCharging", "capturedAt"],
+  required: [
+    "deviceName",
+    "manufacturer",
+    "model",
+    "androidVersion",
+    "apiLevel",
+    "agentVersion",
+    "capabilities",
+    "batteryPercentage",
+    "isCharging",
+    "capturedAt",
+  ],
   properties: {
     deviceName: { type: "string", minLength: 1, maxLength: 120 },
     manufacturer: { type: "string", minLength: 1, maxLength: 120 },
@@ -9,7 +20,14 @@ export const telemetrySchema = {
     androidVersion: { type: "string", minLength: 1, maxLength: 40 },
     apiLevel: { type: "integer", minimum: 26 },
     agentVersion: { type: "string", minLength: 1, maxLength: 40 },
-    capabilities: { type: "array", uniqueItems: true, items: { type: "string", enum: ["collectTelemetry", "collectStorageSummary", "collectAppInventory", "collectFileInventory", "removeApplication", "removeFile"] } },
+    capabilities: { type: "array", uniqueItems: true, items: { type: "string", enum: [
+      "collectTelemetry",
+      "collectStorageSummary",
+      "collectAppInventory",
+      "collectFileInventory",
+      "removeApplication",
+      "removeFile",
+    ] } },
     batteryPercentage: { type: "integer", minimum: 0, maximum: 100 },
     isCharging: { type: "boolean" },
     capturedAt: { type: "string", format: "date-time" },
@@ -32,7 +50,14 @@ export const actionSchema = {
   additionalProperties: false,
   required: ["type"],
   properties: {
-    type: { type: "string", enum: ["collectTelemetry", "collectStorageSummary", "collectAppInventory", "collectFileInventory", "removeApplication", "removeFile"] },
+    type: { type: "string", enum: [
+      "collectTelemetry",
+      "collectStorageSummary",
+      "collectAppInventory",
+      "collectFileInventory",
+      "removeApplication",
+      "removeFile",
+    ] },
     payload: {
       oneOf: [
         {
@@ -151,7 +176,22 @@ export const actionResultSchema = {
     succeeded: { type: "boolean" },
     status: { type: "string", enum: ["awaiting_approval", "completed", "cancelled", "failed"] },
     message: { type: "string", minLength: 1, maxLength: 500 },
-    errorCode: { type: "string", enum: ["approval_required", "unsupported_action", "execution_failed", "application_removed", "application_not_found", "application_changed", "approval_declined", "not_allowed", "already_absent", "file_removed", "file_not_found", "file_changed", "file_not_allowed", "file_already_absent"] },
+    errorCode: { type: "string", enum: [
+      "approval_required",
+      "unsupported_action",
+      "execution_failed",
+      "application_removed",
+      "application_not_found",
+      "application_changed",
+      "approval_declined",
+      "not_allowed",
+      "already_absent",
+      "file_removed",
+      "file_not_found",
+      "file_changed",
+      "file_not_allowed",
+      "file_already_absent",
+    ] },
     result: { oneOf: [storageSummarySchema, appInventorySchema, fileInventorySchema] },
   },
 } as const;

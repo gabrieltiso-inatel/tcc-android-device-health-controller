@@ -1,14 +1,17 @@
 import type { FastifyInstance } from "fastify";
+import type { ControllerDependencies } from "../dependencies.js";
+import type { ActionPayload, ActionResult, ActionType } from "../domain/action.js";
+import type { Telemetry } from "../domain/device.js";
+import { withConnectionStatus } from "../domain/device.js";
 import {
-  DeviceStore,
-  type ActionPayload,
-  type ActionResult,
-  type ActionType,
+  isValidAppInventory,
+  isValidFileInventory,
+  isValidStorageSummary,
   type AppInventory,
   type FileInventory,
   type StorageSummary,
-  type Telemetry,
-} from "./device-store.js";
+} from "../domain/inventory.js";
+import { authenticateDeviceRequest, readBearerToken, unauthorized } from "./auth.js";
 import {
   actionResultSchema,
   actionSchema,
@@ -17,10 +20,7 @@ import {
   pairingSchema,
   storageSummarySchema,
   telemetrySchema,
-} from "./api-schemas.js";
-import { authenticateDeviceRequest, readBearerToken, unauthorized } from "./auth.js";
-import { withConnectionStatus } from "./web-renderer.js";
-import { isValidAppInventory, isValidFileInventory, isValidStorageSummary } from "./domain.js";
+} from "./schemas.js";
 
 type PairingRequest = {
   code: string;
@@ -41,19 +41,20 @@ type ActionRequest = {
   payload?: ActionPayload;
 };
 
-export function registerApiRoutes(app: FastifyInstance, store: DeviceStore): void {
+export function registerApiRoutes(app: FastifyInstance, dependencies: ControllerDependencies): void {
+  const { deviceRepository, inventoryRepository, actionRepository, deviceService, pairingService, actionService } = dependencies;
   app.get("/health", async () => ({ status: "ok" }));
-  app.get("/api/devices", async () => ({ devices: store.listDevices().map(withConnectionStatus) }));
+  app.get("/api/devices", async () => ({ devices: deviceRepository.listDevices().map(withConnectionStatus) }));
 
   app.post("/api/pairing-codes", async (_request, reply) =>
-    reply.code(201).send({ pairingCode: store.createPairingCode() }),
+    reply.code(201).send({ pairingCode: pairingService.createPairingCode() }),
   );
 
   app.post<{ Body: PairingRequest }>(
     "/api/devices/pair",
     { schema: { body: pairingSchema } },
     async (request, reply) => {
-      const credential = store.pairDevice(request.body.code, request.body.deviceId, request.body.deviceName.trim());
+      const credential = pairingService.pairDevice(request.body.code, request.body.deviceId, request.body.deviceName.trim());
       return credential
         ? reply.code(201).send({ token: credential.token })
         : reply.code(400).send({ message: "Pairing code is invalid or expired" });
@@ -64,22 +65,22 @@ export function registerApiRoutes(app: FastifyInstance, store: DeviceStore): voi
     "/api/devices/:deviceId/telemetry",
     { schema: { body: telemetrySchema } },
     async (request, reply) => {
-      if (!authenticateDeviceRequest(request.headers.authorization, request.params.deviceId, store)) {
+      if (!authenticateDeviceRequest(request.headers.authorization, request.params.deviceId, pairingService)) {
         return unauthorized(reply);
       }
-      return { device: store.receiveTelemetry(request.params.deviceId, request.body) };
+      return { device: deviceService.receiveTelemetry(request.params.deviceId, request.body) };
     },
   );
 
   app.get<{ Params: { deviceId: string } }>("/api/devices/:deviceId/state", async (request, reply) => {
-    reply.header("cache-control", "no-store");
-    if (!authenticateDeviceRequest(request.headers.authorization, request.params.deviceId, store)) {
+    reply.header("cache-control", "no-dependencies");
+    if (!authenticateDeviceRequest(request.headers.authorization, request.params.deviceId, pairingService)) {
       return unauthorized(reply);
     }
     return {
-      storage: store.getStorageSnapshot(request.params.deviceId) ?? null,
-      apps: store.getAppInventorySnapshot(request.params.deviceId) ?? null,
-      files: store.getFileInventorySnapshot(request.params.deviceId) ?? null,
+      storage: inventoryRepository.getStorageSnapshot(request.params.deviceId) ?? null,
+      apps: inventoryRepository.getAppInventorySnapshot(request.params.deviceId) ?? null,
+      files: inventoryRepository.getFileInventorySnapshot(request.params.deviceId) ?? null,
     };
   });
 
@@ -87,13 +88,13 @@ export function registerApiRoutes(app: FastifyInstance, store: DeviceStore): voi
     "/api/devices/:deviceId/storage",
     { schema: { body: storageSummarySchema } },
     async (request, reply) => {
-      if (!authenticateDeviceRequest(request.headers.authorization, request.params.deviceId, store)) {
+      if (!authenticateDeviceRequest(request.headers.authorization, request.params.deviceId, pairingService)) {
         return unauthorized(reply);
       }
       if (!isValidStorageSummary(request.body)) {
         return reply.code(400).send({ message: "Storage summary is inconsistent" });
       }
-      return { storage: store.receiveStorageSummary(request.params.deviceId, request.body) };
+      return { storage: deviceService.receiveStorageSummary(request.params.deviceId, request.body) };
     },
   );
 
@@ -101,13 +102,13 @@ export function registerApiRoutes(app: FastifyInstance, store: DeviceStore): voi
     "/api/devices/:deviceId/apps",
     { schema: { body: appInventorySchema } },
     async (request, reply) => {
-      if (!authenticateDeviceRequest(request.headers.authorization, request.params.deviceId, store)) {
+      if (!authenticateDeviceRequest(request.headers.authorization, request.params.deviceId, pairingService)) {
         return unauthorized(reply);
       }
       if (!isValidAppInventory(request.body)) {
         return reply.code(400).send({ message: "App inventory is inconsistent" });
       }
-      return { apps: store.receiveAppInventory(request.params.deviceId, request.body) };
+      return { apps: deviceService.receiveAppInventory(request.params.deviceId, request.body) };
     },
   );
 
@@ -115,44 +116,44 @@ export function registerApiRoutes(app: FastifyInstance, store: DeviceStore): voi
     "/api/devices/:deviceId/files",
     { schema: { body: fileInventorySchema } },
     async (request, reply) => {
-      if (!authenticateDeviceRequest(request.headers.authorization, request.params.deviceId, store)) {
+      if (!authenticateDeviceRequest(request.headers.authorization, request.params.deviceId, pairingService)) {
         return unauthorized(reply);
       }
       if (!isValidFileInventory(request.body)) {
         return reply.code(400).send({ message: "File inventory is inconsistent" });
       }
-      return { files: store.receiveFileInventory(request.params.deviceId, request.body) };
+      return { files: deviceService.receiveFileInventory(request.params.deviceId, request.body) };
     },
   );
 
   app.get<{ Params: { deviceId: string } }>("/api/devices/:deviceId/actions", async (request, reply) => {
-    if (!authenticateDeviceRequest(request.headers.authorization, request.params.deviceId, store)) {
+    if (!authenticateDeviceRequest(request.headers.authorization, request.params.deviceId, pairingService)) {
       return unauthorized(reply);
     }
-    store.recordDeviceContact(request.params.deviceId);
-    return { actions: store.getPendingActions(request.params.deviceId) };
+    deviceService.recordDeviceContact(request.params.deviceId);
+    return { actions: actionService.getPendingActions(request.params.deviceId) };
   });
 
   app.get<{ Params: { deviceId: string } }>("/api/devices/:deviceId/history", async (request, reply) => {
     if (
       request.headers.authorization &&
-      !authenticateDeviceRequest(request.headers.authorization, request.params.deviceId, store)
+      !authenticateDeviceRequest(request.headers.authorization, request.params.deviceId, pairingService)
     ) {
       return unauthorized(reply);
     }
-    return { actions: store.getActionHistory(request.params.deviceId) };
+    return { actions: actionService.getActionHistory(request.params.deviceId) };
   });
 
   app.post<{ Params: { deviceId: string }; Body: ActionRequest }>(
     "/api/devices/:deviceId/actions",
     { schema: { body: actionSchema } },
     async (request, reply) => {
-      if (!store.getDevice(request.params.deviceId)) {
+      if (!deviceRepository.getDevice(request.params.deviceId)) {
         return reply.code(404).send({ message: "Device not found" });
       }
       const authorization = request.headers.authorization;
       const origin = authorization ? "device" : "controller";
-      if (authorization && !authenticateDeviceRequest(authorization, request.params.deviceId, store)) {
+      if (authorization && !authenticateDeviceRequest(authorization, request.params.deviceId, pairingService)) {
         return unauthorized(reply);
       }
       const hasPayload = request.body.payload !== undefined;
@@ -166,10 +167,10 @@ export function registerApiRoutes(app: FastifyInstance, store: DeviceStore): voi
       if (request.body.type === "removeFile" && (!request.body.payload || !('fileId' in request.body.payload))) {
         return reply.code(400).send({ message: "File target is invalid" });
       }
-      if (!store.supportsAction(request.params.deviceId, request.body.type)) {
+      if (!actionService.supportsAction(request.params.deviceId, request.body.type)) {
         return reply.code(409).send({ message: "Action is not supported by this device" });
       }
-      const action = store.createAction(request.params.deviceId, request.body.type, origin, request.body.payload);
+      const action = actionService.createAction(request.params.deviceId, request.body.type, origin, request.body.payload);
       return reply.code(201).send({ action });
     },
   );
@@ -179,7 +180,7 @@ export function registerApiRoutes(app: FastifyInstance, store: DeviceStore): voi
     { schema: { body: actionResultSchema } },
     async (request, reply) => {
       const token = readBearerToken(request.headers.authorization);
-      if (!token || !store.authenticateAction(request.params.actionId, token)) {
+      if (!token || !pairingService.authenticateAction(request.params.actionId, token)) {
         return unauthorized(reply);
       }
       if (request.body.succeeded && request.body.result && "totalBytes" in request.body.result && !isValidStorageSummary(request.body.result)) {
@@ -198,7 +199,7 @@ export function registerApiRoutes(app: FastifyInstance, store: DeviceStore): voi
       if (status !== "completed" && request.body.succeeded) {
         return reply.code(400).send({ message: "Non-completed action cannot succeed" });
       }
-      const action = store.completeAction(
+      const action = actionService.completeAction(
         request.params.actionId,
         request.body.succeeded,
         request.body.message,
@@ -209,7 +210,7 @@ export function registerApiRoutes(app: FastifyInstance, store: DeviceStore): voi
       if (action) {
         return { action };
       }
-      return store.getAction(request.params.actionId)
+      return actionRepository.getAction(request.params.actionId)
         ? reply.code(409).send({ message: "Action is already finalized" })
         : reply.code(404).send({ message: "Pending action not found" });
     },

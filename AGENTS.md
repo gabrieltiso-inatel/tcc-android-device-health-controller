@@ -9,6 +9,7 @@ This file defines the shared development rules for this web-server repository. F
 Este repositório contém o controlador do projeto Android Device Health, uma solução acadêmica para acompanhamento e gerenciamento de dispositivos Android em ambientes familiares.
 
 - O controlador é uma aplicação local em TypeScript, Node.js e Fastify, com persistência SQLite e interface web.
+- O código se organiza em `api`, `domain`, `application`, `persistence` e `web`. `ActionService` coordena ações, `DeviceService` coordena dados recebidos e `PairingService` coordena pareamento e autenticação. Os repositories compartilham uma conexão SQLite, composta em `dependencies.ts`. Rotas chamam services ou repositories diretamente, sem fachada de repasse.
 - O agent Android inicia toda comunicação por HTTP, envia seu estado e consulta ações pendentes por polling.
 - Dispositivos são associados ao controlador por código temporário de pareamento e token.
 - O estado atual inclui identificação do dispositivo, bateria, versão do Android, capabilities, armazenamento agregado, inventário de aplicativos instalados pelo usuário e inventário de arquivos autorizados.
@@ -45,14 +46,11 @@ Concluído:
 - pareamento, autenticação, retry, expiração e idempotência;
 - `removeApplication` validado ponta a ponta, com primeiro resultado final prevalecendo, conflito `409` para resultados divergentes e inventário coerente após a conclusão.
 
-Próximo:
+Foco atual:
 
-- ampliar informações disponíveis sobre aplicativos e avaliar novas ações oficiais de manutenção;
-
-Depois:
-
-- ampliar ações de gerenciamento possíveis no agent comum;
-- avaliar capacidades adicionais com Device Owner/Profile Owner.
+- consolidar a refatoração de legibilidade e estudar os fluxos para a apresentação;
+- preservar funcionalidades, contratos HTTP, snapshots e dados persistidos;
+- manter testes, build, empacotamento e documentação alinhados à estrutura atual.
 
 No inventário, `canRemove` é uma decisão do agent sobre a referência concreta. O controlador usa esse sinal apenas para decidir se apresenta a ação de remoção; não interpreta pacote Android nem reimplementa a validação.
 

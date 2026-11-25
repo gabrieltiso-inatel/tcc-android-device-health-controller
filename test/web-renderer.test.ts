@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { Device, FileInventorySnapshot } from "../src/domain.js";
-import { renderDeviceDetail } from "../src/web-renderer.js";
+import type { Device } from "../src/domain/device.js";
+import type { FileInventorySnapshot } from "../src/domain/inventory.js";
+import { renderDeviceDetail } from "../src/web/device-page.js";
 
 const device: Device = {
   id: "device", deviceName: "Phone", manufacturer: "Google", model: "Pixel", androidVersion: "14", apiLevel: 34,

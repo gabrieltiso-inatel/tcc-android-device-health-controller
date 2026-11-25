@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DeviceStore } from "../src/device-store.js";
+import { createControllerDependencies } from "../src/dependencies.js";
 import { createControllerServer } from "../src/server.js";
 
 const telemetry = {
@@ -35,8 +35,8 @@ async function pairDevice(server: ReturnType<typeof createControllerServer>): Pr
 }
 
 test("keeps the first final result of an application removal", async () => {
-  const store = new DeviceStore(":memory:");
-  const server = createControllerServer(store);
+  const dependencies = createControllerDependencies({ databasePath: ":memory:" });
+  const server = createControllerServer(dependencies);
   await server.ready();
 
   try {
@@ -103,8 +103,8 @@ test("keeps the first final result of an application removal", async () => {
 });
 
 test("accepts telemetry and creates collection actions", async () => {
-  const store = new DeviceStore(":memory:");
-  const server = createControllerServer(store);
+  const dependencies = createControllerDependencies({ databasePath: ":memory:" });
+  const server = createControllerServer(dependencies);
   await server.ready();
 
   try {
