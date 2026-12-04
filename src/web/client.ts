@@ -43,7 +43,7 @@ export const webClientScript = String.raw`
     if (refreshing || requesting || document.hidden || document.activeElement?.matches('input,select')) return;
     refreshing = true;
     try {
-      const response = await fetch(location.pathname, { cache: 'no-dependencies' });
+      const response = await fetch(location.pathname, { cache: 'no-store' });
       if (!response.ok) throw new Error();
       const next = new DOMParser().parseFromString(await response.text(), 'text/html').getElementById('live-content');
       if (!next) throw new Error();

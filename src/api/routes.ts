@@ -73,7 +73,7 @@ export function registerApiRoutes(app: FastifyInstance, dependencies: Controller
   );
 
   app.get<{ Params: { deviceId: string } }>("/api/devices/:deviceId/state", async (request, reply) => {
-    reply.header("cache-control", "no-dependencies");
+    reply.header("cache-control", "no-store");
     if (!authenticateDeviceRequest(request.headers.authorization, request.params.deviceId, pairingService)) {
       return unauthorized(reply);
     }

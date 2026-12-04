@@ -288,3 +288,25 @@ test("accepts telemetry and creates collection actions", async () => {
     await server.close();
   }
 });
+
+test("disables caching for the device state and the dashboard refresh", async () => {
+  const dependencies = createControllerDependencies({ databasePath: ":memory:" });
+  const server = createControllerServer(dependencies);
+  await server.ready();
+
+  try {
+    const token = await pairDevice(server);
+    const stateResponse = await server.inject({
+      method: "GET",
+      url: "/api/devices/device-1/state",
+      headers: { authorization: `Bearer ${token}` },
+    });
+    assert.equal(stateResponse.statusCode, 200);
+    assert.equal(stateResponse.headers["cache-control"], "no-store");
+
+    const pageResponse = await server.inject({ method: "GET", url: "/" });
+    assert.match(pageResponse.body, /cache: 'no-store'/);
+  } finally {
+    await server.close();
+  }
+});
